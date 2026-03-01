@@ -1,0 +1,10 @@
+# A simple P2PKH-like toy script (without CHECKSIG validation).
+# Stack setup:
+#   sig pubkey pubkeyHashExpected
+
+OP_DUP
+OP_HASH160
+OP_SWAP
+OP_EQUALVERIFY
+
+# At this point stack has: sig pubkey
