@@ -11,7 +11,7 @@ use std::path::PathBuf;
 
 use error::ScriptError;
 use interpreter::Interpreter;
-use parser::parse_script;
+use parser::{parse_data_token, parse_script};
 use util::format_stack_item;
 
 fn main() {
@@ -22,23 +22,50 @@ fn main() {
 }
 
 fn run() -> Result<(), ScriptError> {
-    let mut args = env::args().skip(1).collect::<Vec<String>>();
+    let args = env::args().skip(1).collect::<Vec<String>>();
     if args.is_empty() {
-        return Err(ScriptError::Usage(
-            "Usage: btc-script-interpreter <script-file> [--hex-only]".to_string(),
-        ));
+        return Err(ScriptError::Usage(usage_text()));
     }
 
-    let hex_only = args.iter().any(|a| a == "--hex-only");
-    args.retain(|a| a != "--hex-only");
+    let mut hex_only = false;
+    let mut script_path: Option<String> = None;
+    let mut initial_stack: Vec<Vec<u8>> = Vec::new();
 
-    if args.len() != 1 {
-        return Err(ScriptError::Usage(
-            "Usage: btc-script-interpreter <script-file> [--hex-only]".to_string(),
-        ));
+    let mut i = 0usize;
+    while i < args.len() {
+        let arg = &args[i];
+        if arg == "--hex-only" {
+            hex_only = true;
+        } else if arg == "--stack" {
+            let value = args.get(i + 1).ok_or_else(|| {
+                ScriptError::Usage("missing value after --stack".to_string())
+            })?;
+            let parsed = parse_data_token(value).map_err(|e| {
+                ScriptError::Usage(format!("invalid --stack value '{}': {}", value, e))
+            })?;
+            initial_stack.push(parsed);
+            i += 1;
+        } else if let Some(value) = arg.strip_prefix("--stack=") {
+            let parsed = parse_data_token(value).map_err(|e| {
+                ScriptError::Usage(format!("invalid --stack value '{}': {}", value, e))
+            })?;
+            initial_stack.push(parsed);
+        } else if arg.starts_with('-') {
+            return Err(ScriptError::Usage(format!(
+                "unknown option '{}'\n\n{}",
+                arg,
+                usage_text()
+            )));
+        } else if script_path.is_none() {
+            script_path = Some(arg.clone());
+        } else {
+            return Err(ScriptError::Usage(usage_text()));
+        }
+        i += 1;
     }
 
-    let path = PathBuf::from(&args[0]);
+    let script_path = script_path.ok_or_else(|| ScriptError::Usage(usage_text()))?;
+    let path = PathBuf::from(script_path);
     let source = fs::read_to_string(&path).map_err(|e| {
         ScriptError::Io(format!(
             "failed to read script file '{}': {}",
@@ -49,6 +76,9 @@ fn run() -> Result<(), ScriptError> {
 
     let instructions = parse_script(&source)?;
     let mut interpreter = Interpreter::new();
+    for item in initial_stack {
+        interpreter.push_stack_item(item);
+    }
     interpreter.execute(&instructions)?;
 
     println!("Final stack (top item printed last):");
@@ -66,4 +96,10 @@ fn run() -> Result<(), ScriptError> {
     }
 
     Ok(())
+}
+
+fn usage_text() -> String {
+    "Usage: btc-script-interpreter <script-file> [--hex-only] [--stack <data-token>]...\n\
+     Data tokens for --stack: decimal numbers, 0x hex blobs, or quoted strings"
+        .to_string()
 }

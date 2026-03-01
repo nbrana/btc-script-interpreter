@@ -22,6 +22,10 @@ impl Interpreter {
         &self.stack
     }
 
+    pub fn push_stack_item(&mut self, item: Vec<u8>) {
+        self.stack.push(item);
+    }
+
     pub fn execute(&mut self, instructions: &[Instruction]) -> Result<(), ScriptError> {
         for (pc, instruction) in instructions.iter().enumerate() {
             match instruction {

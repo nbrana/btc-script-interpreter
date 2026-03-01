@@ -40,20 +40,31 @@ fn strip_comments(line: &str) -> &str {
 }
 
 fn parse_token(token: &str) -> Result<Instruction, ScriptError> {
+    if token.starts_with("OP_") {
+        return Ok(Instruction::Op(Opcode::from_str(token)?));
+    }
+
+    let data = parse_data_token(token)?;
+    Ok(Instruction::Push(data))
+}
+
+pub fn parse_data_token(token: &str) -> Result<Vec<u8>, ScriptError> {
     if token == "0" || token.eq_ignore_ascii_case("OP_0") || token.eq_ignore_ascii_case("OP_FALSE")
     {
-        return Ok(Instruction::Push(Vec::new()));
+        return Ok(Vec::new());
     }
     if token == "1" || token.eq_ignore_ascii_case("OP_1") || token.eq_ignore_ascii_case("OP_TRUE")
     {
-        return Ok(Instruction::Push(encode_script_num(1)));
+        return Ok(encode_script_num(1));
     }
     if token == "-1" || token.eq_ignore_ascii_case("OP_1NEGATE") {
-        return Ok(Instruction::Push(encode_script_num(-1)));
+        return Ok(encode_script_num(-1));
     }
-
     if token.starts_with("OP_") {
-        return Ok(Instruction::Op(Opcode::from_str(token)?));
+        return Err(ScriptError::Parse(format!(
+            "token '{}' is an opcode, expected data token",
+            token
+        )));
     }
 
     if let Some(hex_text) = token.strip_prefix("0x").or_else(|| token.strip_prefix("0X")) {
@@ -68,23 +79,21 @@ fn parse_token(token: &str) -> Result<Instruction, ScriptError> {
                 token
             )));
         }
-        let bytes = hex::decode(hex_text).map_err(|e| {
-            ScriptError::Parse(format!("invalid hex token '{}': {}", token, e))
-        })?;
-        return Ok(Instruction::Push(bytes));
+        return hex::decode(hex_text)
+            .map_err(|e| ScriptError::Parse(format!("invalid hex token '{}': {}", token, e)));
     }
 
     if token.len() >= 2 && token.starts_with('"') && token.ends_with('"') {
         let content = &token[1..token.len() - 1];
-        return Ok(Instruction::Push(content.as_bytes().to_vec()));
+        return Ok(content.as_bytes().to_vec());
     }
 
     if let Ok(n) = token.parse::<i64>() {
-        return Ok(Instruction::Push(encode_script_num(n)));
+        return Ok(encode_script_num(n));
     }
 
     Err(ScriptError::Parse(format!(
-        "unrecognized token '{}'. expected opcode, number, 0x-hex, or quoted string",
+        "unrecognized token '{}'. expected number, 0x-hex, or quoted string",
         token
     )))
 }

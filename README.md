@@ -19,6 +19,12 @@ Standalone Bitcoin Script interpreter for text scripts.
 cargo run -- path/to/script.txt
 ```
 
+Preload initial stack values (useful for separate unlocking/locking script simulation):
+
+```bash
+cargo run -- path/to/script.txt --stack 1 --stack 0x616263 --stack '"hello"'
+```
+
 Hex-only output:
 
 ```bash
@@ -33,6 +39,12 @@ cargo run -- path/to/script.txt --hex-only
 
 # Duplicate and hash
 OP_DUP OP_SHA256
+```
+
+Run the included self-contained P2PKH-like example:
+
+```bash
+cargo run -- examples/p2pkh_like.script
 ```
 
 ## Notes

@@ -1,10 +1,14 @@
-# A simple P2PKH-like toy script (without CHECKSIG validation).
-# Stack setup:
-#   sig pubkey pubkeyHashExpected
+# A self-contained P2PKH-like toy script (without CHECKSIG validation).
+# It pushes: sig and pubkey, computes HASH160(pubkey), then compares against expected hash.
+# pubkey = 0x7075626b6579 ("pubkey")
+# HASH160(pubkey) = 0x1ef08948ed902a517d90ef6955c66c183a444afd
+
+0x3044022001020304
+0x7075626b6579
 
 OP_DUP
 OP_HASH160
-OP_SWAP
+0x1ef08948ed902a517d90ef6955c66c183a444afd
 OP_EQUALVERIFY
 
 # At this point stack has: sig pubkey
